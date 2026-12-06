@@ -60,7 +60,6 @@ theorem state_extensionality {S : Stmt} {s1 s2 t : State}
     aesop
 
 namespace BigStep
-
 --@[aesop safe destruct]
 --theorem cases_if_of_true {B S T s t} (hcond : B s) : (ifThenElse B S T, s) ⇓ t → (S, s) ⇓ t := by
   --intro h; cases h <;> aesop
@@ -75,14 +74,18 @@ theorem and_excluded {P Q R : Prop} (hQ : P → Q) (hR : ¬ P → R) : (P ∧ Q 
 
 set_option diagnostics true
 
+set_option trace.aesop.tree true
 theorem if_iff {B S T s t} : (ifThenElse B S T, s) ⇓ t ↔
     (B s ∧ (S, s) ⇓ t) ∨ (¬ B s ∧ (T, s) ⇓ t) := by
-    aonav_aesop "CutRel" A![] A[] T[] T!["Iff (BigStep (Stmt.ifThenElse B S T) s t) (Or(And(Bs)(BigStepSst))(And(Not(Bs))(BigStepTst)))", "And (B s) (BigStep S s t)"] F[] Q?["BigStep (Stmt.ifThenElse B S T) s t → Or(And(Bs)(BigStepSst))(And(Not(Bs))(BigStepTst))", "And (Not (B s)) (BigStep T s t)"]
-    --aonav_aesop "Cut" A![] A[B s, BigStep S s t] T["And (B s) (BigStep S s t)"] T!["Iff (BigStep (Stmt.ifThenElse B S T) s t) (Or(And(Bs)(BigStepSst))(And(Not(Bs))(BigStepTst)))", "And (Not (B s)) (BigStep T s t)"] F[] Q?["BigStep (Stmt.ifThenElse B S T) s t → Or(And(Bs)(BigStepSst))(And(Not(Bs))(BigStepTst))"]
+    aesop
+    aonav_aesop "Cut" A![] A[] T[] T!["Iff (BigStep (Stmt.ifThenElse B S T) s t) (Or (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t)))"] F[] Q?[]
+    --aonav_aesop "CutRel" A![] A[] T[] T!["Iff (BigStep (Stmt.ifThenElse B S T) s t) (Or (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t)))"] F[] Q?["BigStep (Stmt.ifThenElse B S T) s t → Or (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t))"]
+
 
   --aesop
   --navaesop
 
+    --aonav_aesop "Random" A![] A[] T[] T![] F[] Q?[]
 
 end BigStep
 
