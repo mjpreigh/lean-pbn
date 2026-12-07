@@ -21,17 +21,11 @@ def print_tree():
     with open(outfile, "w") if not use_stdout else nullcontext(sys.stdout) as file:
         labels_to_goals = {}
         for goal in goals:
-            spl = goals[goal].split("\u22a2 ")
-            ultimate_goal = spl[len(spl) - 1]
-            ultimate_goal = ultimate_goal.replace("\n", " ")
-            labels_to_goals[ultimate_goal.rstrip().lstrip()] = goal
+            labels_to_goals[goals[goal].rstrip().lstrip()] = goal
 
-        goalgoal_spl = goals[goalgoal].split("\u22a2 ")
-        ultimate_goalgoal = goalgoal_spl[len(goalgoal_spl) - 1]
-        ultimate_goalgoal = ultimate_goalgoal.replace("\n", " ")
         file.write(
             '{ "graph": {\n  "metadata": {\n    "goal": "'
-            + labels_to_goals[ultimate_goalgoal.rstrip().lstrip()]
+            + labels_to_goals[goals[goalgoal].rstrip().lstrip()]
             + '"\n  },\n  "nodes": {'
         )
 
@@ -75,22 +69,12 @@ def print_tree():
             if edge[0].startswith("R"):
                 source = edge[0]
             else:
-                z1 = goals[edge[0]].split("\u22a2 ")
-                zz = z1[len(z1) - 1]
-                zzz = zz.replace("\n", " ")
-                source = labels_to_goals[zzz.rstrip().lstrip()]
-                #source = labels_to_goals[goals[edge[0]]]
-
-
+                source = labels_to_goals[goals[edge[0]].rstrip().lstrip()]
 
             if edge[1].startswith("R"):
                 target = edge[1]
             else:
-                z = goals[edge[1]].split("\u22a2 ")
-                z2 = z[len(z) - 1]
-                z2 = z2.replace("\n", " ")
-
-                target = labels_to_goals[z2.rstrip().lstrip()]
+                target = labels_to_goals[goals[edge[1]].rstrip().lstrip()]
 
             file.write("\n    {")
             file.write('\n      "source": "' + source + '",')
@@ -102,7 +86,7 @@ def print_tree():
 
         file.write("\n  ]")
         file.write("\n}\n}")
-    return json.dumps(labels_to_goals)
+    return labels_to_goals
 
 # map goal id to label
 goals = {}
@@ -237,5 +221,10 @@ with open(infile, "r", encoding="utf-8") as file:
 ret = ""
 if len(goals) > 0 and len(rules) > 0 and len(edges) > 0:
     ret = print_tree()
+    #ret2 = {}
+    #for key, value in ret.items():
+        #ret2[key.replace("→", )] = value
+    ret = json.dumps(ret)
+
     print(ret)
 

@@ -1,3 +1,5 @@
 import sys
+import json
+
 arg = sys.argv[1].rstrip().lstrip()
-print(arg)
+print(json.dumps(arg))

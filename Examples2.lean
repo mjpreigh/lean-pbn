@@ -78,7 +78,7 @@ set_option trace.aesop.tree true
 theorem if_iff {B S T s t} : (ifThenElse B S T, s) ⇓ t ↔
     (B s ∧ (S, s) ⇓ t) ∨ (¬ B s ∧ (T, s) ⇓ t) := by
     aesop
-    aonav_aesop "Cut" A![] A[] T[] T!["Iff (BigStep (Stmt.ifThenElse B S T) s t) (Or (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t)))"] F[] Q?[]
+    aonav_aesop "Cut" A!["case mp.hQ\nB : State → Prop\nS T : Stmt\ns t : State\na : BigStep (Stmt.ifThenElse B S T) s t\n⊢ B s → BigStep S s t"] A[] T[] T!["B : State → Prop\nS T : Stmt\ns t : State\n⊢ Iff (BigStep (Stmt.ifThenElse B S T) s t)\n(Or (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t)))"] F[] Q?["case mp\nB : State → Prop\nS T : Stmt\ns t : State\n⊢ BigStep (Stmt.ifThenElse B S T) s t →\nOr (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t))"]
     --aonav_aesop "CutRel" A![] A[] T[] T!["Iff (BigStep (Stmt.ifThenElse B S T) s t) (Or (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t)))"] F[] Q?["BigStep (Stmt.ifThenElse B S T) s t → Or (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t))"]
 
 

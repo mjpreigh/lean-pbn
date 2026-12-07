@@ -268,7 +268,7 @@ elab "cmd_test" : tactic => do
 -- rest take strings
 -- if it has a projection it probably can't be A or A!
 -- merge OR nodes with same goal but different ids into one (children)
-elab "aonav_aesop" provider:str "A![" A!:term,* "]" "A[" A:term,* "]" "T[" T:str,* "]" "T![" T!:str,* "]" "F[" F:str,* "]" "Q?[" Q?:str,* "]" : tactic => do
+elab "aonav_aesop" provider:str "A![" A!:str,* "]" "A[" A:str,* "]" "T[" T:str,* "]" "T![" T!:str,* "]" "F[" F:str,* "]" "Q?[" Q?:str,* "]" : tactic => do
     -- run aesop
   let goal ← getMainGoal
   goal.withContext do
@@ -314,17 +314,27 @@ elab "aonav_aesop" provider:str "A![" A!:term,* "]" "A[" A:term,* "]" "T[" T:str
 
     --logInfo m! "initial: {output}"
     let json := Json.parse output
-    let goals_backwards : Std.HashMap String Json :=
+    let mut goals_backwards : Std.HashMap String Json := {}
+    let goals_backwards1 : Std.HashMap String Json :=
       match json.toOption with
       | some (Json.obj obj) =>
           obj.toList.foldl
             (fun acc (key, value) => acc.insert key value)
             ({} : Std.HashMap String Json)
       | _ => {}
-    logInfo m! "len: {goals_backwards.size}"
-    --for (key, value) in goals_backwards.toList do
+    --logInfo m! "len: {goals_backwards1.size}"
+    for (key, value) in goals_backwards1.toList do
       --logInfo m! "{key}: {value}"
+      let new_key ← IO.Process.run {
+        cmd := "python3"
+        args := #["sendback.py", key]
+      }
+     -- logInfo m! "{new_key}"
+      goals_backwards := goals_backwards.insert new_key value
       --logInfo m! "{key == "Iff (BigStep (Stmt.ifThenElse B S T) s t) (Or (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t)))"}"
+
+    --for (key, value) in goals_backwards.toList do
+     -- logInfo m! "{key}: {value}"
 
 
     let mut working_args : Array String := #[]
@@ -337,20 +347,20 @@ elab "aonav_aesop" provider:str "A![" A!:term,* "]" "A[" A:term,* "]" "T[" T:str
       -- add "id label" to working_args
     --logInfo m! "goals bkwd: {goals_backwards.keys}"
     for a in A!.getElems do
-      let a_str := (← ppExpr (← Term.elabType a)).pretty
+      --let a_str := (← ppExpr (← Term.elabType a)).pretty
       let out_a ← IO.Process.run {
           cmd := "python3"
-          args := #["sendback.py", a_str]
+          args := #["sendback.py", a.getString]
         }
-      let id := goals_backwards.get! a_str
+      let id := goals_backwards.get! out_a
       working_args := working_args.push s!"{id.pretty.replace "\"" ""} A!"
     for a in A.getElems do
-      let a_str := (← ppExpr (← Term.elabType a)).pretty
+      --let a_str := (← ppExpr (← Term.elabType a)).pretty
       let out_a ← IO.Process.run {
           cmd := "python3"
-          args := #["sendback.py", a_str]
+          args := #["sendback.py", a.getString]
         }
-      let id := goals_backwards.get! a_str
+      let id := goals_backwards.get! out_a
       working_args := working_args.push s!"{id.pretty.replace "\"" ""} A"
     for t in T.getElems do
       --let t_str := (← ppExpr (← Term.elabType t)).pretty
@@ -358,32 +368,32 @@ elab "aonav_aesop" provider:str "A![" A!:term,* "]" "A[" A:term,* "]" "T[" T:str
           cmd := "python3"
           args := #["sendback.py", t.getString]
       }
-      let id := goals_backwards.get! t.getString
+      let id := goals_backwards.get! out_t
       working_args := working_args.push s!"{id.pretty.replace "\"" ""} T"
     for t in T!.getElems do
       let out_t ← IO.Process.run {
           cmd := "python3"
           args := #["sendback.py", t.getString]
       }
-      --logInfo m! "out t: {out_t}"
-      --logInfo m! "orig t: {t.getString}"
+     -- logInfo m! "out t: {out_t}"
+     -- logInfo m! "orig t: {t.getString}"
       --logInfo m! "{t.getString == out_t}"
-      let id := goals_backwards.get! t.getString
-      --logInfo m! "id t: {id}"
+      let id := goals_backwards.get! out_t
+     -- logInfo m! "id t: {id}"
       working_args := working_args.push s!"{id.pretty.replace "\"" ""} T!"
     for f in F.getElems do
       let out_f ← IO.Process.run {
           cmd := "python3"
           args := #["sendback.py", f.getString]
       }
-      let id := goals_backwards.get! f.getString
+      let id := goals_backwards.get! out_f
       working_args := working_args.push s!"{id.pretty.replace "\"" ""} F"
     for q? in Q?.getElems do
       let out_q ← IO.Process.run {
           cmd := "python3"
           args := #["sendback.py", q?.getString]
       }
-      let id := goals_backwards.get! q?.getString
+      let id := goals_backwards.get! out_q
       working_args := working_args.push s!"{id.pretty.replace "\"" ""} ?"
 
     logInfo m! "working : {working_args}"
