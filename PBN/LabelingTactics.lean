@@ -284,7 +284,7 @@ elab "aonav_aesop" provider:str "A![" A!:term,* "]" "A[" A:term,* "]" "T[" T:str
     -- sets for AND/OR nodes, map from each node to a set of its children for edges
 
     let mut goals : HashMap String String := {} --id to goal
-    let mut goals_backwards : HashMap String String := {} -- goal to id
+    --let mut goals_backwards : HashMap String String := {} -- goal to id
     let mut rules : HashSet String := {}
     let mut edges : HashMap String (HashSet String) := {}
 
@@ -298,120 +298,39 @@ elab "aonav_aesop" provider:str "A![" A!:term,* "]" "A[" A:term,* "]" "T[" T:str
     let mut stringSet : HashSet String := {}
 
     -- make AND-OR graph
-
+    let mut output := ""
     for t in traces do
 
       let tree := toString (← t.msg.format)
-      let lines := tree.split "\n"
-      for line in lines do
-        let mut lineStripped := String.ofList (line.toString.toList.filter (fun x => x.isAlphanum || x == '[' || x == ']' || x == '.' || x == '%'  || x == '⋯' || x == '⊢' || x == '|' || x == ':' || x == '(' || x == ')' || x == '?' || x == ','))
-
-        --logInfo "line:"
-        --logInfo m!"{line}"
-
-        if lineStripped.contains "[aesop.tree]"then
-          consolidatingGoal := false
-          if lineStripped.toList[12]! == 'G' then
-            -- at a new goal
-            consolidatingGoal := true
-            -- get label
-            currGoal := (line.copy.splitOn "⋯ ⊢ ")[1]!
-            currID := "G" ++ ((lineStripped.splitOn "G")[1]!.splitOn "[")[0]!
-
-            -- real id goal might be multiline
-            if !goals_backwards.contains currGoal then
-              goals_backwards := goals_backwards.insert currGoal currID
-            goals := goals.insert currID currGoal
-
-          else if lineStripped.toList[12]! == 'R' && !lineStripped.contains "[aesop.tree]Rule:" then
-            --logInfo m!"{line}"
-            -- at a new rule
-            currID := "R" ++ ((lineStripped.splitOn "R")[1]!.splitOn "[")[0]!
-            rules := rules.insert currID
-          else
-          -- look for rule/goal metadata
-            if lineStripped.contains "[aesop.tree]Childgoals:[" then
-              -- collect children and add new edges from rule
-              let children := (((lineStripped.splitOn "[")[2]!.replace "]" "").split ",").toList
-              for child in children do
-              let mut children_ids : HashSet String := {}
-              for child in children do
-                if child != "" then
-                  let mut id := "G" ++ child
-
-                  children_ids := children_ids.insert id
-              if edges.contains currID then
-                let mut set := edges.get! currID
-                for s in set do
-                  set := set.insert s
-                edges := edges.insert currID set
-              else
-                edges := edges.insert currID children_ids
-            else if lineStripped.contains "[aesop.tree]Childrapps:[" then
-              -- collect children and add new goal node and edges from goal
-              let children := (((lineStripped.splitOn "[")[2]!.replace "]" "").split ",").toList
-              let mut children_ids : HashSet String := {}
-              for child in children do
-                if child != "" then
-                  let mut id := "R" ++ child
-
-                  children_ids := children_ids.insert id
-              if edges.contains currID then
-                let mut set := edges.get! currID
-                for s in set do
-                  set := set.insert s
-                edges := edges.insert currID set
-              else
-                edges := edges.insert currID children_ids
-        else if consolidatingGoal == true then
-          -- goal spans multiple lines
-          -- if backwards goals already contains then, add entry to replaces_replicates
-          let old_goal := currGoal
-          currGoal := currGoal ++ " " ++ line.trimAscii
-          goals := goals.insert currID currGoal
-
-
-          if !goals_backwards.contains currGoal then
-            --goals_backwards := goals_backwards.erase old_goal
-            goals_backwards := goals_backwards.insert currGoal currID
+      IO.FS.writeFile "tree.txt" tree
+      IO.FS.writeFile "before.txt" "before python"
+      output ← IO.Process.run {
+        cmd := "python3"
+        args := #["pyscript.py", "tree.txt"]
+      }
+      IO.FS.writeFile "after.txt" "after python"
 
 
 
-    let mut added : HashSet String := {}
-    let mut json_str := "{ \"graph\": {\n  \"metadata\": {\n    \"goal\": \"G0\"\n  },\n  \"nodes\": {"
-    for (id,goal) in goals do
-      let real_id := goals_backwards.get! goal
-      if !added.contains real_id then
-        json_str := json_str ++ s!"\n    \"{real_id}\": \{      \"label\": \"{goal}\",\n      \"metadata\": \{\n        \"kind\": \"OR\"\n      }\n      },"
-        added := added.insert real_id
-    for id in rules do
-      json_str := json_str ++ s!"\n    \"{id}\": \{\n      \"metadata\": \{\n        \"kind\": \"AND\"\n      }\n      },"
-    -- cut off the last comma
-    json_str := (json_str.dropEnd 1).copy
-    json_str := json_str ++ s!"\n  },"
-    json_str := json_str ++ "\n  \"edges\": ["
-    for (p, children) in edges do
-      let goal_str := goals.get! p
-      let mut parent := goals_backwards.get! goal_str
-      if parent == "" then
-        parent := p
+    --logInfo m! "initial: {output}"
+    let json := Json.parse output
+    let goals_backwards : Std.HashMap String Json :=
+      match json.toOption with
+      | some (Json.obj obj) =>
+          obj.toList.foldl
+            (fun acc (key, value) => acc.insert key value)
+            ({} : Std.HashMap String Json)
+      | _ => {}
+    logInfo m! "len: {goals_backwards.size}"
+    --for (key, value) in goals_backwards.toList do
+      --logInfo m! "{key}: {value}"
+      --logInfo m! "{key == "Iff (BigStep (Stmt.ifThenElse B S T) s t) (Or (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t)))"}"
 
-      for c in children do
-        let goal_str := goals.get! c
-        let mut child := goals_backwards.get! goal_str
-        if child == "" then
-          child := c
-        if !added.contains s!"{parent} + {child}" then
-          json_str := json_str ++ s!"\n    \{\n      \"source\": \"{parent}\",\n      \"target\": \"{child}\"\n    },"
-          added := added.insert s!"{parent} + {child}"
-    -- cut off the last comma
-    json_str := (json_str.dropEnd 1).copy
-    json_str := json_str ++ "\n  ]\n} }"
 
-    IO.FS.writeFile "aesopjson.json" json_str
     let mut working_args : Array String := #[]
     working_args := working_args.push "aesopjson.json"
     working_args := working_args.push provider.getString
+
 
     -- for each label list
       -- match goal to goalid(s?)
@@ -419,33 +338,61 @@ elab "aonav_aesop" provider:str "A![" A!:term,* "]" "A[" A:term,* "]" "T[" T:str
     --logInfo m! "goals bkwd: {goals_backwards.keys}"
     for a in A!.getElems do
       let a_str := (← ppExpr (← Term.elabType a)).pretty
+      let out_a ← IO.Process.run {
+          cmd := "python3"
+          args := #["sendback.py", a_str]
+        }
       let id := goals_backwards.get! a_str
-      working_args := working_args.push s!"{id} A!"
+      working_args := working_args.push s!"{id.pretty.replace "\"" ""} A!"
     for a in A.getElems do
       let a_str := (← ppExpr (← Term.elabType a)).pretty
+      let out_a ← IO.Process.run {
+          cmd := "python3"
+          args := #["sendback.py", a_str]
+        }
       let id := goals_backwards.get! a_str
-      working_args := working_args.push s!"{id} A"
+      working_args := working_args.push s!"{id.pretty.replace "\"" ""} A"
     for t in T.getElems do
       --let t_str := (← ppExpr (← Term.elabType t)).pretty
+      let out_t ← IO.Process.run {
+          cmd := "python3"
+          args := #["sendback.py", t.getString]
+      }
       let id := goals_backwards.get! t.getString
-      working_args := working_args.push s!"{id} T"
+      working_args := working_args.push s!"{id.pretty.replace "\"" ""} T"
     for t in T!.getElems do
+      let out_t ← IO.Process.run {
+          cmd := "python3"
+          args := #["sendback.py", t.getString]
+      }
+      --logInfo m! "out t: {out_t}"
+      --logInfo m! "orig t: {t.getString}"
+      --logInfo m! "{t.getString == out_t}"
       let id := goals_backwards.get! t.getString
-      working_args := working_args.push s!"{id} T!"
+      --logInfo m! "id t: {id}"
+      working_args := working_args.push s!"{id.pretty.replace "\"" ""} T!"
     for f in F.getElems do
+      let out_f ← IO.Process.run {
+          cmd := "python3"
+          args := #["sendback.py", f.getString]
+      }
       let id := goals_backwards.get! f.getString
-      working_args := working_args.push s!"{id} F"
+      working_args := working_args.push s!"{id.pretty.replace "\"" ""} F"
     for q? in Q?.getElems do
+      let out_q ← IO.Process.run {
+          cmd := "python3"
+          args := #["sendback.py", q?.getString]
+      }
       let id := goals_backwards.get! q?.getString
-      working_args := working_args.push s!"{id} ?"
+      working_args := working_args.push s!"{id.pretty.replace "\"" ""} ?"
 
     logInfo m! "working : {working_args}"
-    let output ← IO.Process.output {
+    let output2 ← IO.Process.output {
       cmd := "./aonav/target/debug/aonav"
       --args := #["aesopjson.json", "G0 T!", "G1 T!"]
       args := working_args
     }
-    let res := output.stdout
+    let res := output2.stdout
     logInfo res
 
     if res == s!"Valid!\n" then
