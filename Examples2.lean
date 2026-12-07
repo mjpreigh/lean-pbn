@@ -65,6 +65,10 @@ namespace BigStep
   --intro h; cases h <;> aesop
 
 @[aesop safe destruct]
+theorem cases_if_of_true {B S T s t} (a : (ifThenElse B S T, s) ⇓ t) : B s → (S, s) ⇓ t := by
+  intro h;  cases a <;> aesop
+
+@[aesop safe destruct]
 theorem cases_if_of_false {B S T s t} (hcond : ¬ B s) : (ifThenElse B S T, s) ⇓ t → (T, s) ⇓ t := by
   intro h; cases h <;> aesop
 
@@ -72,13 +76,13 @@ theorem cases_if_of_false {B S T s t} (hcond : ¬ B s) : (ifThenElse B S T, s) �
 theorem and_excluded {P Q R : Prop} (hQ : P → Q) (hR : ¬ P → R) : (P ∧ Q ∨ ¬ P ∧ R) := by
   by_cases h : P <;> aesop
 
-set_option diagnostics true
+--set_option diagnostics true
 
-set_option trace.aesop.tree true
+--set_option trace.aesop.tree true
 theorem if_iff {B S T s t} : (ifThenElse B S T, s) ⇓ t ↔
     (B s ∧ (S, s) ⇓ t) ∨ (¬ B s ∧ (T, s) ⇓ t) := by
     aesop
-    aonav_aesop "Cut" A!["case mp.hQ\nB : State → Prop\nS T : Stmt\ns t : State\na : BigStep (Stmt.ifThenElse B S T) s t\n⊢ B s → BigStep S s t"] A[] T[] T!["B : State → Prop\nS T : Stmt\ns t : State\n⊢ Iff (BigStep (Stmt.ifThenElse B S T) s t)\n(Or (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t)))"] F[] Q?["case mp\nB : State → Prop\nS T : Stmt\ns t : State\n⊢ BigStep (Stmt.ifThenElse B S T) s t →\nOr (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t))"]
+    --aonav_aesop "Cut" A![] A["case mp.hQ\nB : State → Prop\nS T : Stmt\ns t : State\na : BigStep (Stmt.ifThenElse B S T) s t\n⊢ B s → BigStep S s t"] T[] T!["B : State → Prop\nS T : Stmt\ns t : State\n⊢ Iff (BigStep (Stmt.ifThenElse B S T) s t)\n(Or (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t)))"] F[] Q?["case mp\nB : State → Prop\nS T : Stmt\ns t : State\n⊢ BigStep (Stmt.ifThenElse B S T) s t →\nOr (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t))"]
     --aonav_aesop "CutRel" A![] A[] T[] T!["Iff (BigStep (Stmt.ifThenElse B S T) s t) (Or (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t)))"] F[] Q?["BigStep (Stmt.ifThenElse B S T) s t → Or (And (B s) (BigStep S s t)) (And (Not (B s)) (BigStep T s t))"]
 
 
@@ -88,6 +92,7 @@ theorem if_iff {B S T s t} : (ifThenElse B S T, s) ⇓ t ↔
     --aonav_aesop "Random" A![] A[] T[] T![] F[] Q?[]
 
 end BigStep
+
 
 
 
